@@ -1,9 +1,10 @@
-import { Text, View, StyleSheet } from "react-native";
+import Map from "@/components/Map";
+import { StyleSheet, View } from "react-native";
 
 export default function Index() {
   return (
     <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
+      <Map />
     </View>
   );
 }
