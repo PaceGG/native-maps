@@ -17,6 +17,12 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyAfUbAQGmWzhdr1PGxqF_bwGbXHCoG7zwg"
+        }
+      },
+      "package": "com.danilov.maps",
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -37,6 +43,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "036405ce-0d04-43a3-8dc8-fc90b4db2772"
+      }
     }
   }
 }
