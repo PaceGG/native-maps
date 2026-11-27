@@ -13,8 +13,6 @@ const colors = {
   error: "#ff0000",
 };
 
-const rem = (value: number) => value * 16;
-
 interface ImagesListProps {
   markerId: string;
   images: string[]; // uri
@@ -45,8 +43,8 @@ export default function ImagesList({
         data={data}
         numColumns={3}
         keyExtractor={(_, i) => String(i)}
-        columnWrapperStyle={{ gap: rem(0.5) }}
-        contentContainerStyle={{ gap: rem(0.5) }}
+        columnWrapperStyle={{ gap: 8 }}
+        contentContainerStyle={{ gap: 8 }}
         renderItem={({ item }) => (
           <Pressable
             style={styles.imageContainer}
@@ -79,7 +77,7 @@ const styles = StyleSheet.create({
   container: {
     width: "100%",
     flexDirection: "row",
-    gap: rem(0.5),
+    gap: 8,
   },
   imageContainer: {
     width: "31.9%",
@@ -88,26 +86,26 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     aspectRatio: 1,
-    borderRadius: rem(1),
+    borderRadius: 16,
   },
   imageSelected: {
-    borderWidth: rem(0.25),
+    borderWidth: 4,
     borderColor: colors.error,
   },
   deleteButton: {
     position: "absolute",
-    top: rem(0.5),
-    right: rem(0.5),
+    top: 8,
+    right: 8,
     backgroundColor: colors.error,
-    width: rem(2),
-    height: rem(2),
-    borderRadius: rem(1),
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
   },
   deleteButtonText: {
     color: colors.foreground,
-    fontSize: rem(1.25),
-    lineHeight: rem(1.5),
+    fontSize: 20,
+    lineHeight: 24,
   },
 });
