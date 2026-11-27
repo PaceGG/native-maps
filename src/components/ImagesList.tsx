@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
 const colors = {
   foreground: "#000000",
@@ -26,8 +19,6 @@ export default function ImagesList({
 }: ImagesListProps) {
   const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
 
-  const data = images.map((uri) => ({ type: "image" as const, uri }));
-
   const handleImagePress = (itemUri: string) => {
     setSelectedImageUri(selectedImageUri === itemUri ? null : itemUri);
   };
@@ -38,49 +29,53 @@ export default function ImagesList({
   };
 
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={data}
-        numColumns={3}
-        keyExtractor={(_, i) => String(i)}
-        columnWrapperStyle={{ gap: 8 }}
-        contentContainerStyle={{ gap: 8 }}
-        renderItem={({ item }) => (
-          <Pressable
-            style={styles.imageContainer}
-            onPress={() => handleImagePress(item.uri)}
-          >
-            <Image
-              source={{ uri: item.uri }}
-              style={[
-                styles.image,
-                selectedImageUri === item.uri && styles.imageSelected,
-              ]}
-            />
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+    >
+      {images.map((uri) => (
+        <Pressable
+          key={uri}
+          style={styles.imageContainer}
+          onPress={() => handleImagePress(uri)}
+        >
+          <Image
+            source={{ uri }}
+            style={[
+              styles.image,
+              selectedImageUri === uri && styles.imageSelected,
+            ]}
+          />
 
-            {selectedImageUri === item.uri && (
-              <Pressable
-                style={styles.deleteButton}
-                onPress={() => handleDeletePress(item.uri)}
-              >
-                <Text style={styles.deleteButtonText}>×</Text>
-              </Pressable>
-            )}
-          </Pressable>
-        )}
-      />
-    </View>
+          {selectedImageUri === uri && (
+            <Pressable
+              style={styles.deleteButton}
+              onPress={() => handleDeletePress(uri)}
+            >
+              <Text style={styles.deleteButtonText}>×</Text>
+            </Pressable>
+          )}
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    width: "100%",
+    height: "70%",
+  },
   container: {
     width: "100%",
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
+    paddingBottom: 8,
   },
   imageContainer: {
-    width: "31.9%",
+    width: "31.7%",
     position: "relative",
   },
   image: {
