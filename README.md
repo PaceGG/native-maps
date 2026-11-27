@@ -1,56 +1,157 @@
-# Welcome to your Expo app 👋
+# React Native Map App с локальной базой данных (SQLite)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Мобильное приложение на React Native (Expo), позволяющее взаимодействовать с картой, добавлять маркеры долгим нажатием и привязывать к ним изображения. Данные маркеров и изображений сохраняются в локальной базе данных SQLite и переживают перезапуск приложения.
 
-## Get started
+## Содержание
 
-1. Install dependencies
+- Требования
+- Установка
+- Запуск
+- Структура проекта
+- Схема базы данных
+- Принятые решения
+- Обработка ошибок
+- Дополнительные функции
+- Известные проблемы и ограничения
 
-   ```bash
-   npm install
-   ```
+## Требования
 
-2. Start the app
+Перед началом работы убедитесь, что у вас установлено:
 
-   ```bash
-   npx expo start
-   ```
+- Node.js (последняя LTS-версия) — https://nodejs.org/
+- npm или yarn
+- Expo Go на мобильном устройстве (Android / iOS)
+- Git для клонирования репозитория
 
-In the output, you'll find options to open the app in a
+## Установка
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+1. Клонируйте репозиторий:
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```shell
+git clone https://github.com/PaceGG/native-maps
+cd your-app
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+2. Установите зависимости:
 
-### Other setup steps
+```shell
+npm install
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Или, если используете yarn:
 
-## Learn more
+```shell
+yarn install
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+3. Убедитесь, что установлены все необходимые пакеты:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```shell
+npx expo install react-native-maps expo-image-picker expo-router expo-sqlite
+```
 
-## Join the community
+## Запуск
 
-Join our community of developers creating universal apps.
+1. Запустите dev-сервер Expo:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```shell
+npx expo start
+```
+
+2. Отсканируйте QR-код с помощью приложения Expo Go на вашем мобильном устройстве:
+
+3. Приложение откроется на вашем устройстве. При первом запуске база данных SQLite создаётся автоматически.
+
+Примечание: для работы карт на Android может потребоваться включённая геолокация и разрешения на местоположение.
+
+## Схема базы данных
+
+### Таблица markers
+
+```sql
+CREATE TABLE IF NOT EXISTS markers (
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+latitude REAL NOT NULL,
+longitude REAL NOT NULL,
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+Хранит координаты маркеров. id — автоинкрементный первичный ключ.
+
+### Таблица marker_images
+
+```sql
+CREATE TABLE IF NOT EXISTS marker_images (
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+marker_id INTEGER NOT NULL,
+uri TEXT NOT NULL,
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+FOREIGN KEY (marker_id) REFERENCES markers (id) ON DELETE CASCADE
+);
+```
+
+Хранит URI изображений, привязанных к маркеру. Внешний ключ marker_id с ON DELETE CASCADE обеспечивает автоматическое удаление изображений при удалении маркера.
+
+## Принятые решения
+
+### 1. Слой доступа к данным отделён от UI
+
+Все SQL-запросы сосредоточены в database/operations.ts и database/schema.ts. UI-компоненты и экраны никогда не обращаются к expo-sqlite напрямую — только через методы контекста. Это упрощает тестирование, замену хранилища и соблюдение принципа единственной ответственности.
+
+### 2. React Context как единая точка доступа к БД
+
+DatabaseProvider (в contexts/DatabaseContext.tsx) оборачивает приложение в app/\_layout.tsx и предоставляет:
+
+```ts
+interface DatabaseContextType {
+  markers: Marker[];
+  // Операции с базой данных
+  addMarker: (latitude: number, longitude: number) => Promise<number>;
+  deleteMarker: (id: number) => Promise<void>;
+  getMarkers: () => Promise<Marker[]>;
+  getMarker: (id: number) => Promise<Marker | null>;
+  addImage: (markerId: number, uri: string) => Promise<void>;
+  deleteImage: (id: number) => Promise<void>;
+  getMarkerImages: (markerId: number) => Promise<MarkerImage[]>;
+
+  // Статусы
+  isLoading: boolean;
+  error: Error | null;
+}
+```
+
+Провайдер инициализирует БД один раз при монтировании, хранит состояние isLoading / error и корректно освобождает ресурсы при размонтировании.
+
+### 3. Транзакции для многотабличных операций
+
+Операции, затрагивающие несколько таблиц (например, удаление маркера вместе с изображениями, инициализация схемы), выполняются внутри db.withTransactionAsync(...). Это гарантирует атомарность: при ошибке изменения откатываются, и БД остаётся в согласованном состоянии.
+
+### 4. Типизация
+
+Все сущности описаны в types.ts: Marker, MarkerImage, DatabaseContextType. Типы отражают схему БД (snake_case поля маппятся в camelCase на уровне операций).
+
+### 5. Без ORM
+
+Выбран «чистый» expo-sqlite без Prisma/Drizzle: для данной схемы (две таблицы) ORM даёт избыточную сложность, а прямой SQL прозрачен и предсказуем. При росте проекта ORM можно добавить на уровне database/operations.ts без изменения UI.
+
+## Обработка ошибок
+
+Ошибки обрабатываются на трёх уровнях:
+
+1. Уровень операций (database/operations.ts) — каждый запрос обёрнут в try/catch, ошибки логируются в режиме разработки (**DEV**) и пробрасываются наверх с контекстом (какая операция, какие параметры).
+2. Уровень контекста (DatabaseContext.tsx) — ошибки операций перехватываются, сохраняются в error, а методы возвращают отклонённый промис. Реализован «сброс» ошибки (clearError) для повторных попыток.
+
+Конкретно обрабатываются:
+
+- ошибки инициализации БД и применения миграций;
+- нарушения ограничений (например, попытка добавить изображение к несуществующему маркеру);
+- проблемы с соединением/открытием БД;
+- ошибки expo-image-picker (отказ в разрешениях, отмена выбора);
+- ошибки навигации (несуществующий id маркера).
+
+## Известные проблемы и ограничения
+
+1. Отсутствие офлайн-синхронизации — данные хранятся только локально; резервное копирование и экспорт/импорт не реализованы.
+2. Ограничение количества изображений — не реализовано ограничение на число изображений на маркер; при большом количестве возможны проблемы с производительностью списка.
+3. Офлайн-карты — карты требуют интернет-соединения; офлайн-кеширование не реализовано.
