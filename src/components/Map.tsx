@@ -1,15 +1,17 @@
 import { useDatabase } from "@/contexts/DatabaseContext";
+import { checkProximity } from "@/services/proximity";
 import { Marker } from "@/types";
 import * as Location from "expo-location";
 import { router } from "expo-router";
-import { useEffect, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef } from "react";
+import { Alert, StyleSheet, View } from "react-native";
 import MapView, {
   LongPressEvent,
   Marker as MarkerComponent,
+  Region,
 } from "react-native-maps";
 
-const initialRegion = {
+const initialRegion: Region = {
   latitude: 58.0105,
   longitude: 56.2502,
   latitudeDelta: 0.05,
@@ -18,6 +20,10 @@ const initialRegion = {
 
 export default function Map() {
   const mapRef = useRef<MapView>(null);
+  const locationSubscription = useRef<Location.LocationSubscription | null>(
+    null,
+  );
+
   const { markers, addMarker } = useDatabase();
 
   const handleLongPress = async (event: LongPressEvent) => {
@@ -29,50 +35,77 @@ export default function Map() {
     router.push({ pathname: "/marker/[id]", params: { id: marker.id } });
   };
 
-  // Местоположение
-  const requestLocationPermissions = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== "granted") {
-      throw new Error("Доступ к местоположению не разрешён");
-    }
-  };
-
-  const startLocationUpdates = async (
-    onLocation: (location: Location.LocationObject) => void,
-  ) => {
-    await Location.watchPositionAsync(
-      {
-        accuracy: Location.Accuracy.Balanced,
-        timeInterval: 5000,
-        distanceInterval: 5,
-      },
-      onLocation,
-    );
-  };
+  const moveToUserLocation = useCallback(
+    (location: Location.LocationObject) => {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+          latitudeDelta: 0.01,
+          longitudeDelta: 0.01,
+        },
+        1000,
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
-    let locationSubscription: Location.LocationSubscription;
+    let isMounted = true;
 
-    const setupLocation = async () => {
+    const startLocationTracking = async () => {
       try {
-        await requestLocationPermissions();
-        locationSubscription = await startLocationUpdates((location) => {
-          // Обновить состояние местоположения
-          // Проверить приближение к меткам
+        const { status } = await Location.requestForegroundPermissionsAsync();
+
+        if (status !== "granted") {
+          Alert.alert(
+            "Доступ к местоположению",
+            "Разрешите доступ к геолокации для отслеживания приближения к меткам.",
+          );
+          return;
+        }
+
+        const currentLocation = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
         });
+
+        if (!isMounted) return;
+
+        moveToUserLocation(currentLocation);
+        checkProximity(currentLocation, markers);
+
+        const subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 5000,
+            distanceInterval: 5,
+          },
+          (location) => {
+            if (!isMounted) return;
+
+            checkProximity(location, markers);
+          },
+        );
+
+        if (!isMounted) {
+          subscription.remove();
+          return;
+        }
+
+        locationSubscription.current = subscription;
       } catch (error) {
-        // Обработка ошибок
+        console.error("Ошибка отслеживания местоположения:", error);
       }
     };
 
-    setupLocation();
+    startLocationTracking();
 
     return () => {
-      if (locationSubscription) {
-        locationSubscription.remove();
-      }
+      isMounted = false;
+      locationSubscription.current?.remove();
+      locationSubscription.current = null;
     };
-  }, []);
+  }, [moveToUserLocation, markers]);
 
   return (
     <View style={styles.mapContainer}>
