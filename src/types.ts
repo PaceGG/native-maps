@@ -1,3 +1,5 @@
+import * as Location from "expo-location";
+
 export interface Marker {
   id: number;
   latitude: number;
@@ -25,4 +27,15 @@ export interface DatabaseContextType {
   // Статусы
   isLoading: boolean;
   error: Error | null;
+}
+
+export interface LocationConfig {
+  accuracy: Location.Accuracy;
+  timeInterval: number; // Как часто обновлять местоположение (мс)
+  distanceInterval: number; // Минимальное расстояние (в метрах) между обновлениями
+}
+
+export interface LocationState {
+  location: Location.LocationObject | null;
+  errorMsg: string | null;
 }

@@ -1,7 +1,8 @@
 import { useDatabase } from "@/contexts/DatabaseContext";
 import { Marker } from "@/types";
+import * as Location from "expo-location";
 import { router } from "expo-router";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, {
   LongPressEvent,
@@ -27,6 +28,51 @@ export default function Map() {
   const handleMarkerPress = (marker: Marker) => {
     router.push({ pathname: "/marker/[id]", params: { id: marker.id } });
   };
+
+  // Местоположение
+  const requestLocationPermissions = async () => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== "granted") {
+      throw new Error("Доступ к местоположению не разрешён");
+    }
+  };
+
+  const startLocationUpdates = async (
+    onLocation: (location: Location.LocationObject) => void,
+  ) => {
+    await Location.watchPositionAsync(
+      {
+        accuracy: Location.Accuracy.Balanced,
+        timeInterval: 5000,
+        distanceInterval: 5,
+      },
+      onLocation,
+    );
+  };
+
+  useEffect(() => {
+    let locationSubscription: Location.LocationSubscription;
+
+    const setupLocation = async () => {
+      try {
+        await requestLocationPermissions();
+        locationSubscription = await startLocationUpdates((location) => {
+          // Обновить состояние местоположения
+          // Проверить приближение к меткам
+        });
+      } catch (error) {
+        // Обработка ошибок
+      }
+    };
+
+    setupLocation();
+
+    return () => {
+      if (locationSubscription) {
+        locationSubscription.remove();
+      }
+    };
+  }, []);
 
   return (
     <View style={styles.mapContainer}>
